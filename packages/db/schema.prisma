@@ -1,0 +1,662 @@
+// ============================================================
+// EduLanka — Complete Prisma Schema
+// Database: PostgreSQL (Supabase)
+// ============================================================
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────────────────────────────
+
+enum Role {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum VerificationStatus {
+  PENDING
+  LEVEL1_COMPLETE
+  LEVEL2_COMPLETE
+  LEVEL3_COMPLETE
+  VERIFIED
+  REJECTED
+  SUSPENDED
+}
+
+enum EducationLevel {
+  UNDERGRADUATE
+  GRADUATE
+  POSTGRADUATE
+  MASTERS
+  PHD
+  PROFESSIONAL_QUALIFICATION
+}
+
+enum DegreeStatus {
+  ONGOING
+  COMPLETED
+}
+
+enum QualificationType {
+  DIPLOMA
+  HND
+  NVQ
+  CERTIFICATE
+}
+
+enum SubjectCategory {
+  GRADE_1_5
+  GRADE_6_9
+  OL
+  AL_SCIENCE
+  AL_COMMERCE
+  AL_ARTS
+  AL_TECHNOLOGY
+}
+
+enum TeachingMedium {
+  SINHALA
+  ENGLISH
+  TAMIL
+}
+
+enum TeachingMethod {
+  ONLINE_INDIVIDUAL
+  ONLINE_GROUP
+  HOME_VISIT_INDIVIDUAL
+  HOME_VISIT_GROUP
+}
+
+enum BookingStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  COMPLETED
+}
+
+enum PaymentGateway {
+  PAYHERE
+  GENPAY
+  STRIPE
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum DocumentType {
+  NIC_FRONT
+  NIC_BACK
+  SELFIE
+  STUDENT_ID
+  DEGREE
+  DIPLOMA
+  CERTIFICATE
+  OTHER
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+}
+
+enum NotificationType {
+  BOOKING_REQUEST
+  BOOKING_APPROVED
+  BOOKING_REJECTED
+  PAYMENT_SUCCESS
+  PAYMENT_FAILED
+  REVIEW_RECEIVED
+  ACCOUNT_APPROVED
+  ACCOUNT_SUSPENDED
+  VERIFICATION_UPDATE
+  MESSAGE_RECEIVED
+  HOMEWORK_ASSIGNED
+  ATTENDANCE_MARKED
+  GENERAL
+}
+
+enum OTPType {
+  EMAIL
+  PHONE
+}
+
+enum ReportType {
+  TEACHER
+  STUDENT
+  REVENUE
+  BOOKING
+  VERIFICATION
+}
+
+enum ReportFormat {
+  PDF
+  EXCEL
+}
+
+// ─────────────────────────────────────────────────────────────
+// USER (Base auth model — all roles derive from this)
+// ─────────────────────────────────────────────────────────────
+
+model User {
+  id               String    @id @default(cuid())
+  email            String    @unique
+  password         String?
+  role             Role      @default(STUDENT)
+  isActive         Boolean   @default(true)
+  isEmailVerified  Boolean   @default(false)
+  isPhoneVerified  Boolean   @default(false)
+  refreshToken     String?   @db.Text
+  googleId         String?   @unique
+  avatar           String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  student          Student?
+  teacher          Teacher?
+  notifications    Notification[]
+  sentMessages     Message[]            @relation("SentMessages")
+  receivedMessages Message[]            @relation("ReceivedMessages")
+  otpVerifications OTPVerification[]
+  adminActions     AdminAction[]        @relation("AdminActions")
+  targetActions    AdminAction[]        @relation("TargetActions")
+  reports          Report[]
+
+  @@map("users")
+}
+
+// ─────────────────────────────────────────────────────────────
+// STUDENT
+// ─────────────────────────────────────────────────────────────
+
+model Student {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstName String
+  lastName  String
+  phone     String?  @unique
+  district  String?
+  city      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  bookings            Booking[]
+  savedTeachers       SavedTeacher[]
+  reviews             Review[]
+  homeworkSubmissions HomeworkSubmission[]
+  attendances         Attendance[]
+
+  @@map("students")
+}
+
+// ─────────────────────────────────────────────────────────────
+// TEACHER
+// ─────────────────────────────────────────────────────────────
+
+model Teacher {
+  id                 String             @id @default(cuid())
+  userId             String             @unique
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName           String
+  nic                String?            @unique
+  dateOfBirth        DateTime?
+  gender             Gender?
+  phone              String?            @unique
+  district           String?
+  city               String?
+  bio                String?            @db.Text
+  profilePhoto       String?
+  verificationStatus VerificationStatus @default(PENDING)
+  verificationLevel  Int                @default(0)
+  isVerified         Boolean            @default(false)
+  adminNotes         String?            @db.Text
+  totalStudents      Int                @default(0)
+  totalBookings      Int                @default(0)
+  monthlyEarnings    Decimal            @default(0) @db.Decimal(12, 2)
+  averageRating      Decimal            @default(0) @db.Decimal(3, 2)
+  totalReviews       Int                @default(0)
+  profileViews       Int                @default(0)
+  videoViews         Int                @default(0)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  educations        TeacherEducation[]
+  qualifications    TeacherQualification[]
+  subjects          TeacherSubject[]
+  mediums           TeacherMedium[]
+  methods           TeacherMethod[]
+  serviceAreas      TeacherServiceArea[]
+  availability      TeacherAvailability[]
+  pricing           TeacherPricing[]
+  video             TeachingVideo?
+  verificationDocs  VerificationDocument[]
+  bookings          Booking[]
+  reviews           Review[]
+  savedByStudents   SavedTeacher[]
+  homeworks         Homework[]
+  attendances       Attendance[]
+
+  @@map("teachers")
+}
+
+// ─────────────────────────────────────────────────────────────
+// TEACHER EDUCATION & QUALIFICATIONS
+// ─────────────────────────────────────────────────────────────
+
+model TeacherEducation {
+  id         String         @id @default(cuid())
+  teacherId  String
+  teacher    Teacher        @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  level      EducationLevel
+  university String?
+  degreeName String?
+  status     DegreeStatus   @default(COMPLETED)
+  createdAt  DateTime       @default(now())
+
+  @@map("teacher_educations")
+}
+
+model TeacherQualification {
+  id        String            @id @default(cuid())
+  teacherId String
+  teacher   Teacher           @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  type      QualificationType
+  name      String
+  fileUrl   String?
+  createdAt DateTime          @default(now())
+
+  @@map("teacher_qualifications")
+}
+
+// ─────────────────────────────────────────────────────────────
+// TEACHER TEACHING INFO
+// ─────────────────────────────────────────────────────────────
+
+model TeacherSubject {
+  id        String          @id @default(cuid())
+  teacherId String
+  teacher   Teacher         @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  category  SubjectCategory
+  subjects  String[]
+
+  @@unique([teacherId, category])
+  @@map("teacher_subjects")
+}
+
+model TeacherMedium {
+  id        String         @id @default(cuid())
+  teacherId String
+  teacher   Teacher        @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  medium    TeachingMedium
+
+  @@unique([teacherId, medium])
+  @@map("teacher_mediums")
+}
+
+model TeacherMethod {
+  id        String         @id @default(cuid())
+  teacherId String
+  teacher   Teacher        @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  method    TeachingMethod
+
+  @@unique([teacherId, method])
+  @@map("teacher_methods")
+}
+
+model TeacherServiceArea {
+  id        String   @id @default(cuid())
+  teacherId String
+  teacher   Teacher  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  district  String
+  city      String?
+
+  @@map("teacher_service_areas")
+}
+
+model TeacherAvailability {
+  id          String   @id @default(cuid())
+  teacherId   String
+  teacher     Teacher  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  dayOfWeek   Int      // 0=Sunday, 6=Saturday
+  startTime   String   // "09:00"
+  endTime     String   // "17:00"
+  isAvailable Boolean  @default(true)
+
+  @@unique([teacherId, dayOfWeek])
+  @@map("teacher_availability")
+}
+
+model TeacherPricing {
+  id         String         @id @default(cuid())
+  teacherId  String
+  teacher    Teacher        @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  method     TeachingMethod
+  monthlyFee Decimal        @db.Decimal(10, 2)
+
+  @@unique([teacherId, method])
+  @@map("teacher_pricing")
+}
+
+// ─────────────────────────────────────────────────────────────
+// TEACHER VERIFICATION & VIDEO
+// ─────────────────────────────────────────────────────────────
+
+model TeachingVideo {
+  id            String    @id @default(cuid())
+  teacherId     String    @unique
+  teacher       Teacher   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  cloudinaryId  String
+  url           String
+  thumbnailUrl  String?
+  duration      Int?      // seconds
+  sizeMb        Float?
+  adminApproved Boolean   @default(false)
+  approvedBy    String?
+  approvedAt    DateTime?
+  rejectedAt    DateTime?
+  rejectionNote String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("teaching_videos")
+}
+
+model VerificationDocument {
+  id            String       @id @default(cuid())
+  teacherId     String
+  teacher       Teacher      @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  type          DocumentType
+  fileUrl       String
+  cloudinaryId  String?
+  adminReviewed Boolean      @default(false)
+  approved      Boolean      @default(false)
+  reviewedBy    String?
+  reviewedAt    DateTime?
+  notes         String?
+  createdAt     DateTime     @default(now())
+
+  @@map("verification_documents")
+}
+
+// ─────────────────────────────────────────────────────────────
+// BOOKING SYSTEM
+// ─────────────────────────────────────────────────────────────
+
+model Booking {
+  id              String         @id @default(cuid())
+  studentId       String
+  student         Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  teacherId       String
+  teacher         Teacher        @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  method          TeachingMethod
+  status          BookingStatus  @default(PENDING)
+  startDate       DateTime
+  endDate         DateTime?
+  timeSlot        String?        // "09:00-10:00"
+  dayOfWeek       Int?           // recurring day
+  amount          Decimal        @db.Decimal(10, 2)
+  notes           String?        @db.Text
+  rejectionReason String?        @db.Text
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  payment    Payment?
+  review     Review?
+  attendance Attendance[]
+
+  @@map("bookings")
+}
+
+// ─────────────────────────────────────────────────────────────
+// PAYMENT SYSTEM
+// ─────────────────────────────────────────────────────────────
+
+model Payment {
+  id              String         @id @default(cuid())
+  bookingId       String         @unique
+  booking         Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  amount          Decimal        @db.Decimal(10, 2)
+  currency        String         @default("LKR")
+  gateway         PaymentGateway
+  status          PaymentStatus  @default(PENDING)
+  transactionId   String?        @unique
+  orderId         String?        @unique
+  receiptUrl      String?
+  gatewayResponse Json?
+  paidAt          DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@map("payments")
+}
+
+// ─────────────────────────────────────────────────────────────
+// REVIEWS & RATINGS
+// ─────────────────────────────────────────────────────────────
+
+model Review {
+  id            String   @id @default(cuid())
+  studentId     String
+  student       Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  teacherId     String
+  teacher       Teacher  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  bookingId     String   @unique
+  booking       Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  rating        Int      // 1-5
+  comment       String?  @db.Text
+  adminApproved Boolean  @default(true)
+  isHidden      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("reviews")
+}
+
+// ─────────────────────────────────────────────────────────────
+// MESSAGING SYSTEM
+// ─────────────────────────────────────────────────────────────
+
+model Conversation {
+  id            String    @id @default(cuid())
+  studentId     String
+  teacherId     String
+  lastMessage   String?
+  lastMessageAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  messages Message[]
+
+  @@unique([studentId, teacherId])
+  @@map("conversations")
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiverId     String
+  receiver       User         @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+  content        String?      @db.Text
+  fileUrl        String?
+  fileType       String?
+  fileName       String?
+  isRead         Boolean      @default(false)
+  readAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@map("messages")
+}
+
+// ─────────────────────────────────────────────────────────────
+// HOMEWORK SYSTEM
+// ─────────────────────────────────────────────────────────────
+
+model Homework {
+  id          String    @id @default(cuid())
+  teacherId   String
+  teacher     Teacher   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  title       String
+  description String?   @db.Text
+  fileUrl     String?
+  fileType    String?
+  fileName    String?
+  dueDate     DateTime?
+  isPublished Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  submissions HomeworkSubmission[]
+
+  @@map("homeworks")
+}
+
+model HomeworkSubmission {
+  id          String   @id @default(cuid())
+  homeworkId  String
+  homework    Homework @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  fileUrl     String?
+  fileName    String?
+  grade       String?
+  feedback    String?  @db.Text
+  submittedAt DateTime @default(now())
+  gradedAt    DateTime?
+
+  @@unique([homeworkId, studentId])
+  @@map("homework_submissions")
+}
+
+// ─────────────────────────────────────────────────────────────
+// ATTENDANCE SYSTEM
+// ─────────────────────────────────────────────────────────────
+
+model Attendance {
+  id        String           @id @default(cuid())
+  bookingId String
+  booking   Booking          @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  teacherId String
+  teacher   Teacher          @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  studentId String
+  student   Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  date      DateTime
+  status    AttendanceStatus
+  notes     String?
+  createdAt DateTime         @default(now())
+
+  @@map("attendance")
+}
+
+// ─────────────────────────────────────────────────────────────
+// NOTIFICATIONS
+// ─────────────────────────────────────────────────────────────
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  message   String           @db.Text
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  metadata  Json?
+  createdAt DateTime         @default(now())
+
+  @@map("notifications")
+}
+
+// ─────────────────────────────────────────────────────────────
+// OTP VERIFICATION
+// ─────────────────────────────────────────────────────────────
+
+model OTPVerification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      OTPType
+  code      String
+  expiresAt DateTime
+  verified  Boolean  @default(false)
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@map("otp_verifications")
+}
+
+// ─────────────────────────────────────────────────────────────
+// SAVED TEACHERS
+// ─────────────────────────────────────────────────────────────
+
+model SavedTeacher {
+  id        String   @id @default(cuid())
+  studentId String
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  teacherId String
+  teacher   Teacher  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([studentId, teacherId])
+  @@map("saved_teachers")
+}
+
+// ─────────────────────────────────────────────────────────────
+// ADMIN ACTIONS LOG
+// ─────────────────────────────────────────────────────────────
+
+model AdminAction {
+  id           String   @id @default(cuid())
+  adminId      String
+  admin        User     @relation("AdminActions", fields: [adminId], references: [id], onDelete: Cascade)
+  targetUserId String
+  targetUser   User     @relation("TargetActions", fields: [targetUserId], references: [id], onDelete: Cascade)
+  action       String
+  reason       String?  @db.Text
+  metadata     Json?
+  createdAt    DateTime @default(now())
+
+  @@map("admin_actions")
+}
+
+// ─────────────────────────────────────────────────────────────
+// REPORTS
+// ─────────────────────────────────────────────────────────────
+
+model Report {
+  id          String       @id @default(cuid())
+  type        ReportType
+  format      ReportFormat
+  generatedBy String
+  user        User         @relation(fields: [generatedBy], references: [id], onDelete: Cascade)
+  fileUrl     String?
+  filters     Json?
+  createdAt   DateTime     @default(now())
+
+  @@map("reports")
+}
